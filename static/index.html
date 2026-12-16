@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Namma Oota — ask the books</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f4efe4;
+    --ink: #1c1915;
+    --green: #1e5c45;
+    --green-dark: #12382a;
+    --card: #fffaf3;
+    --line: #e3d7c4;
+    --warn: #8a4b12;
+    --muted: #6d6458;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #fff 0%, transparent 50%),
+      var(--paper);
+    font-family: Outfit, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-end;
+    padding: 28px 7vw 8px;
+  }
+  .brand { display: flex; gap: 12px; align-items: center; }
+  .mark {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: var(--green-dark); color: #f4efe4;
+    display: grid; place-items: center;
+    font-family: Fraunces, Georgia, serif; font-weight: 650;
+  }
+  h1 { font-family: Fraunces, Georgia, serif; font-size: 1.7rem; margin: 0; font-weight: 650; }
+  .brand p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .health { color: var(--muted); font-size: 0.82rem; text-align: right; }
+  .health strong { color: var(--green); font-weight: 600; }
+  main { max-width: 820px; margin: 0 auto; padding: 12px 20px 140px; }
+  .empty { padding: 28px 0 8px; }
+  .empty h2 {
+    font-family: Fraunces, Georgia, serif;
+    font-weight: 560; font-size: 2rem; line-height: 1.15; margin: 0 0 8px;
+  }
+  .empty p { color: var(--muted); margin: 0 0 16px; max-width: 46ch; }
+  .chips, .follow { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.chip, .follow button {
+    border: 1px solid var(--line); background: transparent; color: var(--ink);
+    border-radius: 999px; padding: 8px 12px; cursor: pointer; text-align: left;
+    font: inherit; font-size: 0.92rem;
+  }
+  button.chip:hover, .follow button:hover { border-color: var(--green); color: var(--green-dark); }
+  .msg { margin: 18px 0; }
+  .msg.user { display: flex; justify-content: flex-end; }
+  .msg.user p {
+    margin: 0; background: var(--green-dark); color: #f6f1e7;
+    padding: 10px 14px; border-radius: 16px 16px 4px 16px; max-width: 70%;
+  }
+  article.answer {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px 18px 14px; box-shadow: 0 10px 30px rgba(60, 40, 10, 0.04);
+  }
+  article.answer h3 {
+    font-family: Fraunces, Georgia, serif; font-weight: 560;
+    font-size: 1.45rem; line-height: 1.25; margin: 0 0 10px;
+  }
+  article.answer .prose { margin: 0 0 12px; line-height: 1.5; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .kpis div { background: #f7f1e6; border-radius: 10px; padding: 8px 10px; }
+  .kpis span { display: block; color: var(--muted); font-size: 0.75rem; }
+  .kpis strong { font-variant-numeric: tabular-nums; }
+  .wrap { overflow-x: auto; margin: 8px 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  caption { text-align: left; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  td:not(:first-child), th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  details { color: var(--muted); font-size: 0.86rem; }
+  details li { margin: 4px 0; }
+  .tools { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .tools a { color: var(--green); font-size: 0.86rem; }
+  form {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(transparent, var(--paper) 18%);
+    padding: 16px 7vw 18px;
+  }
+  .bar {
+    max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px;
+  }
+  textarea {
+    flex: 1; border: 0; resize: none; font: inherit; background: transparent;
+    padding: 8px; max-height: 120px; color: var(--ink);
+  }
+  textarea:focus { outline: none; }
+  .icon, .send {
+    border: 0; background: transparent; cursor: pointer; font: inherit; color: var(--green-dark);
+    border-radius: 12px; padding: 8px 10px;
+  }
+  .send { background: var(--green); color: white; font-weight: 600; }
+  .icon.on { background: #f3d6c4; color: var(--warn); }
+  #callbar {
+    display: none; position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: 96px; width: min(820px, 86vw); z-index: 5;
+    background: var(--green-dark); color: #f6f1e7; border-radius: 14px; padding: 10px 14px;
+  }
+  #callbar.show { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  #hangup { color: #f6f1e7; }
+  .thinking { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">ನ</div>
+    <div>
+      <h1>Namma Oota</h1>
+      <p>Ask the books. Sep–Nov 2026, eight Bengaluru outlets.</p>
+    </div>
+  </div>
+  <div class="health" id="health">Checking the sheet…</div>
+</header>
+<main>
+  <section class="empty" id="empty">
+    <h2>Ask the question. Get the number.</h2>
+    <p>Answers are added up from the workbook when you ask. Nothing here is a report written in advance.</p>
+    <div class="chips" id="starters"></div>
+  </section>
+  <div id="thread"></div>
+</main>
+<div id="callbar"><span id="callstatus">Listening</span><button class="icon" id="hangup" type="button">Hang up</button></div>
+<form id="composer">
+  <div class="bar">
+    <button class="icon" id="mic" type="button" title="Voice note">Mic</button>
+    <button class="icon" id="call" type="button" title="Talk">Call</button>
+    <textarea id="q" rows="1" placeholder="Ask about sales, Zomato, vendors, cash…"></textarea>
+    <button class="send" type="submit">Ask</button>
+  </div>
+</form>
+<script>
+const starters = [
+  "How much did Zomato pay us in October, and does it match our sales?",
+  "Which vendors haven't we paid, and how much do we owe them?",
+  "Which outlet did best last month?",
+  "Compare Zomato payouts to sales for each outlet in October. Which gap is biggest?",
+  "Which vendors are overdue, and what happens to cash if we pay them all this week?"
+];
+const sessionId = localStorage.getItem("namma-session") || crypto.randomUUID();
+localStorage.setItem("namma-session", sessionId);
+const thread = document.getElementById("thread");
+const empty = document.getElementById("empty");
+const box = document.getElementById("q");
+const startersEl = document.getElementById("starters");
+starters.forEach(text => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = text;
+  b.onclick = () => send(text);
+  startersEl.appendChild(b);
+});
+
+fetch("/api/health").then(r => r.json()).then(data => {
+  const el = document.getElementById("health");
+  el.innerHTML = data.ok
+    ? `<strong>${data.checks} checks</strong> match the Summary sheet`
+    : `Sheet check failed: ${data.failed.join(", ")}`;
+}).catch(() => { document.getElementById("health").textContent = ""; });
+
+function esc(value) {
+  return String(value).replace(/[&<>]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]));
+}
+function addUser(text) {
+  empty.hidden = true;
+  const div = document.createElement("div");
+  div.className = "msg user";
+  div.innerHTML = `<p>${esc(text)}</p>`;
+  thread.appendChild(div);
+}
+function addAnswer(data) {
+  const div = document.createElement("div");
+  div.className = "msg";
+  const kpis = (data.kpis || []).map(item => `<div><span>${esc(item.label)}</span><strong>${esc(item.value)}</strong></div>`).join("");
+  let table = "";
+  if (data.table) {
+    const head = data.table.columns.map(col => `<th>${esc(col)}</th>`).join("");
+    const body = data.table.rows.map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
+    table = `<div class="wrap"><table><caption>${esc(data.table.caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  const notes = (data.notes || []).map(note => `<li>${esc(note)}</li>`).join("");
+  const sources = (data.sources || []).map(source => `<li>${esc(source)}</li>`).join("");
+  const follows = (data.followups || []).map(text => `<button type="button">${esc(text)}</button>`).join("");
+  div.innerHTML = `<article class="answer">
+    <h3>${esc(data.headline)}</h3>
+    ${data.commentary ? `<p class="prose">${esc(data.commentary)}</p>` : ""}
+    ${kpis ? `<div class="kpis">${kpis}</div>` : ""}
+    ${table}
+    ${(notes || sources) ? `<details><summary>Where this comes from</summary><ul>${notes}${sources}</ul></details>` : ""}
+    <div class="tools">
+      <a href="/api/answers/${data.id}.pdf">PDF</a>
+      <a href="/api/answers/${data.id}.docx">Word</a>
+      <div class="follow">${follows}</div>
+    </div>
+  </article>`;
+  div.querySelectorAll(".follow button").forEach(button => button.onclick = () => send(button.textContent));
+  thread.appendChild(div);
+  div.scrollIntoView({behavior: "smooth", block: "end"});
+  return data.headline + (data.commentary ? ". " + data.commentary.split(". ").slice(0, 2).join(". ") : "");
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  box.value = "";
+  addUser(text);
+  const pending = document.createElement("div");
+  pending.className = "msg thinking";
+  pending.textContent = "Adding it up…";
+  thread.appendChild(pending);
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message: text, session_id: sessionId})
+    });
+    const data = await response.json();
+    pending.remove();
+    if (!response.ok) {
+      addAnswer({id: "x", headline: data.detail || "Something broke.", commentary: "", kpis: [], followups: []});
+      return;
+    }
+    const spoken = addAnswer(data);
+    if (calling) speak(spoken);
+  } catch (err) {
+    pending.textContent = "Could not reach the server.";
+  }
+}
+
+document.getElementById("composer").onsubmit = event => { event.preventDefault(); send(box.value); };
+box.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(box.value); }
+});
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let calling = false;
+let micOn = false;
+
+function listen(continuous) {
+  if (!Rec) { alert("This browser has no speech recognition. Type the question, or use Chrome."); return null; }
+  const rec = new Rec();
+  rec.lang = "en-IN";
+  rec.continuous = continuous;
+  rec.interimResults = false;
+  rec.onresult = event => {
+    const said = event.results[event.results.length - 1][0].transcript;
+    if (said && event.results[event.results.length - 1].isFinal) {
+      if (calling) document.getElementById("callstatus").textContent = "Heard: " + said;
+      send(said);
+    }
+  };
+  rec.onend = () => {
+    if (calling) { try { rec.start(); } catch (e) {} }
+    if (!calling) { micOn = false; document.getElementById("mic").classList.remove("on"); }
+  };
+  rec.start();
+  return rec;
+}
+document.getElementById("mic").onclick = () => {
+  if (micOn && recognition) { recognition.onend = null; recognition.stop(); micOn = false; document.getElementById("mic").classList.remove("on"); return; }
+  recognition = listen(false);
+  if (recognition) { micOn = true; document.getElementById("mic").classList.add("on"); }
+};
+document.getElementById("call").onclick = () => {
+  calling = true;
+  document.getElementById("callbar").classList.add("show");
+  document.getElementById("callstatus").textContent = "On a call. Ask when you're ready.";
+  recognition = listen(true);
+};
+document.getElementById("hangup").onclick = () => {
+  calling = false;
+  speechSynthesis.cancel();
+  if (recognition) { recognition.onend = null; recognition.stop(); }
+  document.getElementById("callbar").classList.remove("show");
+};
+function speak(text) {
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text.slice(0, 500));
+  utter.lang = "en-IN";
+  utter.rate = 1;
+  if (recognition) { try { recognition.stop(); } catch (e) {} }
+  utter.onend = () => { if (calling && recognition) { try { recognition.start(); } catch (e) {} } };
+  speechSynthesis.speak(utter);
+}
+</script>
+</body>
+</html>

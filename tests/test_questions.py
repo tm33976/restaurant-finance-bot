@@ -1,0 +1,79 @@
+import os
+import unittest
+
+os.environ["NAMMA_TODAY"] = "2026-12-17"
+
+from namma.engine import answer
+from namma.money import inr
+
+# Summary sheet, October Zomato net sales and November Koramangala net sales.
+OCT_ZOMATO_NET = 2883611 * 100
+NOV_KORAMANGALA = 2401319 * 100
+OCT_ZOMATO_RECEIVED = 230006665  # ₹23,00,066.65
+OUTSTANDING = 421121550  # ₹42,11,215.50
+OVERDUE = 186008270  # ₹18,60,082.70
+BANK = 1916503195  # ₹1,91,65,031.95
+
+
+class QuestionTests(unittest.TestCase):
+    def test_zomato_october_does_not_match_sales(self):
+        result = answer(
+            "How much did Zomato pay us in October, and does it match our sales?",
+            "q-zomato",
+        )
+        self.assertEqual(result.facts["received"], OCT_ZOMATO_RECEIVED)
+        self.assertEqual(result.facts["net_sales"], OCT_ZOMATO_NET)
+        self.assertFalse(result.facts["matches"])
+        self.assertIn("do not match", result.headline.lower())
+        self.assertIn(inr(OCT_ZOMATO_RECEIVED), result.headline)
+        self.assertIn(inr(OCT_ZOMATO_NET), result.headline)
+        self.assertTrue(result.sources)
+
+    def test_swiggy_followup_keeps_october(self):
+        answer("How much did Zomato pay us in October, and does it match our sales?", "q-follow")
+        result = answer("What about Swiggy?", "q-follow")
+        self.assertEqual(result.facts["aggregators"], ["Swiggy"])
+        self.assertEqual(result.facts["months"], [10])
+        self.assertIn("Swiggy", result.headline)
+        self.assertIn("October", result.headline)
+
+    def test_unpaid_vendors(self):
+        result = answer("Which vendors haven't we paid, and how much do we owe them?", "q-vendors")
+        self.assertEqual(result.facts["outstanding"], OUTSTANDING)
+        self.assertGreater(result.facts["vendors"], 1)
+        self.assertIn(inr(OUTSTANDING), result.headline)
+        self.assertIn("Ashirwad Oil Mills", result.headline)
+
+    def test_best_outlet_last_month_is_koramangala(self):
+        result = answer("Which outlet did best last month?", "q-best")
+        self.assertEqual(result.facts["outlet"], "Koramangala")
+        self.assertEqual(result.facts["month"], 11)
+        self.assertEqual(result.facts["net"], NOV_KORAMANGALA)
+        self.assertIn("Koramangala", result.headline)
+        self.assertIn("November", result.headline)
+
+    def test_overdue_and_cash(self):
+        result = answer(
+            "Which vendors are overdue, and what happens to cash if we pay them all this week?",
+            "q-cash",
+        )
+        self.assertEqual(result.facts["overdue"], OVERDUE)
+        self.assertEqual(result.facts["bank"], BANK)
+        self.assertEqual(result.facts["left"], BANK - OVERDUE)
+        self.assertIn(inr(OVERDUE), result.headline)
+        self.assertIn(inr(BANK - OVERDUE), result.headline)
+
+    def test_biggest_zomato_gap_names_an_outlet(self):
+        result = answer(
+            "Compare Zomato payouts to sales for each outlet in October. Which gap is biggest?",
+            "q-gap",
+        )
+        self.assertEqual(result.facts["months"], [10])
+        self.assertEqual(result.facts["aggregators"], ["Zomato"])
+        self.assertIn(result.facts["biggest_outlet"], result.headline)
+        self.assertGreater(result.facts["biggest_gap"], 0)
+        self.assertEqual(len(result.table.rows), 8)
+
+
+if __name__ == "__main__":
+    unittest.main()

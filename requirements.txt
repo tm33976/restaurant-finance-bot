@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+openpyxl
+pandas
+python-docx
+fpdf2
+python-telegram-bot
