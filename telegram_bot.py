@@ -99,10 +99,21 @@ async def reply(update: Update, text: str, speak: bool):
             await update.message.reply_document(document=handle, filename=pdf.name)
 
 
+async def on_error(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """A second poller stops this process. The container starts it again."""
+    import os
+
+    print(f"telegram poller stopped: {context.error}", flush=True)
+    if update is None:
+        os._exit(1)
+
+
 def main():
     if not TOKEN:
         raise SystemExit("Set TELEGRAM_BOT_TOKEN from @BotFather, then run python telegram_bot.py")
+    print("telegram poller starting", flush=True)
     application = Application.builder().token(TOKEN).build()
+    application.add_error_handler(on_error)
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("call", call))
     application.add_handler(CommandHandler("hangup", hangup))
