@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import os
+import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from namma.books import load_books
 from namma.check import tieout
 from namma.engine import answer, get_answer
 from namma.export import to_docx, to_pdf
+from namma.voice import transcribe
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="Namma Oota")
@@ -32,7 +34,10 @@ def _warm():
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "static" / "index.html")
+    return FileResponse(
+        ROOT / "static" / "index.html",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/healthz")
@@ -46,6 +51,26 @@ def health():
     checks = tieout()
     failed = [check.name for check in checks if not check.ok]
     return {"ok": not failed, "checks": len(checks), "failed": failed}
+
+
+@app.post("/api/listen")
+async def listen(audio: UploadFile = File(...), session_id: str = Form("web")):
+    raw = await audio.read()
+    if len(raw) < 400:
+        raise HTTPException(422, "Didn't hear anything. Try again.")
+    suffix = Path(audio.filename or "audio.webm").suffix.lower()
+    if suffix not in {".webm", ".ogg", ".wav", ".mp3", ".m4a", ".mp4"}:
+        suffix = ".webm"
+    dest = ROOT / "exports" / "voice" / f"web-{uuid.uuid4().hex}{suffix}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(raw)
+    heard = transcribe(dest)
+    if not heard:
+        raise HTTPException(422, "Couldn't make out the words. Try again, a bit slower.")
+    result = answer(heard, session_id or "web")
+    payload = result.to_dict()
+    payload["heard"] = heard
+    return payload
 
 
 @app.post("/api/ask")

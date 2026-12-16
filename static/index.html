@@ -246,7 +246,7 @@ async function send(text) {
       return;
     }
     const spoken = addAnswer(data);
-    if (calling) speak(spoken);
+    if (mode === "call") speak(spoken, armCall);
   } catch (err) {
     pending.textContent = "Could not reach the server.";
   }
@@ -257,57 +257,153 @@ box.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(box.value); }
 });
 
-const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition = null;
-let calling = false;
-let micOn = false;
+let mode = null;
+let stream = null;
+let recorder = null;
+let chunks = [];
+let stopWatch = null;
+let session = 0;
 
-function listen(continuous) {
-  if (!Rec) { alert("This browser has no speech recognition. Type the question, or use Chrome."); return null; }
-  const rec = new Rec();
-  rec.lang = "en-IN";
-  rec.continuous = continuous;
-  rec.interimResults = false;
-  rec.onresult = event => {
-    const said = event.results[event.results.length - 1][0].transcript;
-    if (said && event.results[event.results.length - 1].isFinal) {
-      if (calling) document.getElementById("callstatus").textContent = "Heard: " + said;
-      send(said);
-    }
-  };
-  rec.onend = () => {
-    if (calling) { try { rec.start(); } catch (e) {} }
-    if (!calling) { micOn = false; document.getElementById("mic").classList.remove("on"); }
-  };
-  rec.start();
-  return rec;
-}
-document.getElementById("mic").onclick = () => {
-  if (micOn && recognition) { recognition.onend = null; recognition.stop(); micOn = false; document.getElementById("mic").classList.remove("on"); return; }
-  recognition = listen(false);
-  if (recognition) { micOn = true; document.getElementById("mic").classList.add("on"); }
-};
-document.getElementById("call").onclick = () => {
-  calling = true;
+function voiceStatus(text) {
+  document.getElementById("callstatus").textContent = text;
   document.getElementById("callbar").classList.add("show");
-  document.getElementById("callstatus").textContent = "On a call. Ask when you're ready.";
-  recognition = listen(true);
-};
-document.getElementById("hangup").onclick = () => {
-  calling = false;
-  speechSynthesis.cancel();
-  if (recognition) { recognition.onend = null; recognition.stop(); }
-  document.getElementById("callbar").classList.remove("show");
-};
-function speak(text) {
-  speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text.slice(0, 500));
+}
+async function openMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    voiceStatus("This browser has no microphone. Type the question.");
+    return false;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    return true;
+  } catch (err) {
+    voiceStatus("Allow the microphone for this site, then press Mic or Call again.");
+    return false;
+  }
+}
+function releaseMic() {
+  if (stopWatch) { stopWatch(); stopWatch = null; }
+  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
+}
+function startRecorder(done) {
+  chunks = [];
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  recorder = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
+  recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+  recorder.onstop = () => done();
+  recorder.start();
+}
+function watchSilence(done) {
+  const ctx = new AudioContext();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const data = new Uint8Array(analyser.fftSize);
+  let spoke = false;
+  let quietAt = 0;
+  let closed = false;
+  const timer = setInterval(() => {
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {
+      const sample = (data[i] - 128) / 128;
+      sum += sample * sample;
+    }
+    const now = performance.now();
+    if (Math.sqrt(sum / data.length) > 0.02) { spoke = true; quietAt = now; }
+    else if (spoke && quietAt && now - quietAt > 1100) { finish(true); }
+  }, 100);
+  function finish(runDone) {
+    if (closed) return;
+    closed = true;
+    clearInterval(timer);
+    ctx.close();
+    if (runDone) done();
+  }
+  return () => finish(false);
+}
+async function upload() {
+  const blob = new Blob(chunks, {type: (recorder && recorder.mimeType) || "audio/webm"});
+  if (blob.size < 800) {
+    voiceStatus(mode === "call" ? "On a call. Speak, then pause." : "Didn't hear anything. Tap Mic and try again.");
+    return null;
+  }
+  voiceStatus("Working out the number…");
+  const body = new FormData();
+  body.append("audio", blob, "question.webm");
+  body.append("session_id", sessionId);
+  const response = await fetch("/api/listen", {method: "POST", body});
+  const data = await response.json();
+  if (!response.ok) {
+    voiceStatus(data.detail || "Couldn't make out the words.");
+    return null;
+  }
+  voiceStatus("Heard: " + data.heard);
+  addUser(data.heard);
+  return addAnswer(data);
+}
+function speak(text, done) {
+  if (!text || !window.speechSynthesis) { if (done) done(); return; }
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.resume();
+  const utter = new SpeechSynthesisUtterance(String(text).slice(0, 500));
   utter.lang = "en-IN";
   utter.rate = 1;
-  if (recognition) { try { recognition.stop(); } catch (e) {} }
-  utter.onend = () => { if (calling && recognition) { try { recognition.start(); } catch (e) {} } };
-  speechSynthesis.speak(utter);
+  utter.onend = () => { if (done) done(); };
+  utter.onerror = () => { if (done) done(); };
+  window.speechSynthesis.speak(utter);
 }
+function armCall() {
+  if (mode !== "call" || !stream) return;
+  const mine = session;
+  voiceStatus("On a call. Speak, then pause.");
+  stopWatch = watchSilence(() => {
+    if (recorder && recorder.state === "recording") recorder.stop();
+  });
+  startRecorder(async () => {
+    if (stopWatch) { stopWatch(); stopWatch = null; }
+    if (mine !== session || mode !== "call") return;
+    const spoken = await upload();
+    if (mine !== session || mode !== "call") return;
+    if (spoken) speak(spoken, armCall);
+    else armCall();
+  });
+}
+function hangup() {
+  session += 1;
+  mode = null;
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (recorder && recorder.state === "recording") recorder.stop();
+  releaseMic();
+  document.getElementById("mic").classList.remove("on");
+  document.getElementById("callbar").classList.remove("show");
+}
+document.getElementById("mic").onclick = async () => {
+  if (mode === "mic") {
+    if (recorder && recorder.state === "recording") recorder.stop();
+    return;
+  }
+  hangup();
+  if (!await openMic()) return;
+  const mine = session;
+  mode = "mic";
+  document.getElementById("mic").classList.add("on");
+  voiceStatus("Listening… tap Mic again to send.");
+  startRecorder(async () => {
+    document.getElementById("mic").classList.remove("on");
+    if (mine !== session) return;
+    await upload();
+    if (mode === "mic") mode = null;
+  });
+};
+document.getElementById("call").onclick = async () => {
+  if (mode === "call") return;
+  hangup();
+  if (!await openMic()) return;
+  mode = "call";
+  armCall();
+};
+document.getElementById("hangup").onclick = hangup;
 </script>
 </body>
 </html>
