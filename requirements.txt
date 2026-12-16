@@ -5,3 +5,6 @@ pandas
 python-docx
 fpdf2
 python-telegram-bot
+edge-tts
+SpeechRecognition
+audioop-lts

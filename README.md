@@ -13,14 +13,20 @@ Open http://127.0.0.1:8000
 
 The page is the channel you can try without an account. Mic uses the browser’s speech recognition (Chrome). Call listens, answers, and reads the answer back.
 
-Telegram, if you want the bot on a phone:
+Telegram is the channel a customer already has. Text, a voice note, and a call all land on the same books.
 
 ```bash
 set TELEGRAM_BOT_TOKEN=123456:abc
 python telegram_bot.py
 ```
 
-Create the token with [@BotFather](https://t.me/BotFather). Voice notes on Telegram are transcribed only when `GROQ_API_KEY` or `OPENAI_API_KEY` is set. Text works either way.
+Create the token with [@BotFather](https://t.me/BotFather), then open the bot and send `/start`.
+
+- Type a question. The reply is the answer plus a PDF.
+- Send a voice note. ffmpeg converts it, speech recognition turns it into text (no API key), and the answer comes back as text and a voice message.
+- Send `/call`, then talk in voice notes. Each one is answered out loud until `/hangup`.
+
+A Groq or OpenAI key is optional. If `GROQ_API_KEY` or `OPENAI_API_KEY` is set, voice notes use that transcription instead. WhatsApp, Slack, and Signal each need an account on that service; this bot is the one that runs here. ffmpeg has to be on PATH.
 
 ## What a question hits
 
