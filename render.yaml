@@ -1,0 +1,12 @@
+# Free web service. It stays up only while something requests it at least every 15 minutes.
+services:
+  - type: web
+    name: namma-oota
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: master
+    healthCheckPath: /healthz
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

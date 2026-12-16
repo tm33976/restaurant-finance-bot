@@ -35,6 +35,12 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/healthz")
+def healthz():
+    """Fast check for the host. The tie-out lives at /api/health."""
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health():
     checks = tieout()
