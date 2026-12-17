@@ -16,7 +16,7 @@ EXPORTS = ROOT / "exports"
 
 
 def _plain(text: str, ascii_money: bool) -> str:
-    text = text.replace("—", "-").replace("–", "-")
+    text = text.replace("—", "-").replace("–", "-").replace("→", "->")
     if ascii_money:
         text = text.replace("₹", "Rs ")
     return text
@@ -65,6 +65,7 @@ def to_pdf(result: Answer) -> Path:
 
 def _pick_font(pdf: FPDF) -> tuple[str, bool]:
     for candidate in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         r"C:\Windows\Fonts\segoeui.ttf",
         r"C:\Windows\Fonts\calibri.ttf",
         r"C:\Windows\Fonts\arial.ttf",
