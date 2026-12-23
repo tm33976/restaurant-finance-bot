@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -37,6 +38,8 @@ class Answer:
     sources: list[str] = field(default_factory=list)
     followups: list[str] = field(default_factory=list)
     facts: dict = field(default_factory=dict)
+    decision: dict | None = None
+    proofs: list = field(default_factory=list)
     id: str = ""
 
     @property
@@ -94,6 +97,8 @@ class Answer:
             "notes": self.notes,
             "sources": self.sources,
             "followups": self.followups,
+            "decision": self.decision,
+            "proofs": self.proofs,
             "text": self.text,
         }
 
@@ -125,6 +130,7 @@ def answer(text: str, session_id: str = "default") -> Answer:
         "purchases": _purchases,
     }.get(slots["intent"], _unknown)
     result = handler(books, slots)
+    _ensure_proofs(result)
     result.question = text
     result.id = uuid.uuid4().hex[:10]
     session.slots = slots
@@ -236,6 +242,55 @@ def _aging(due: date, as_of: date) -> str:
 
 def _finish(title, headline, commentary, **kwargs) -> Answer:
     return Answer(question="", title=title, headline=headline, commentary=commentary, **kwargs)
+
+
+def _paise_from_inr(text) -> int | None:
+    raw = str(text).replace("₹", "").replace(",", "").strip()
+    if not raw:
+        return None
+    sign = -1 if raw.startswith("-") else 1
+    raw = raw.lstrip("-")
+    if not re.fullmatch(r"\d+(\.\d{1,2})?", raw):
+        return None
+    if "." in raw:
+        rupee, paisa = raw.split(".")
+        return sign * (int(rupee) * 100 + int((paisa + "00")[:2]))
+    return sign * int(raw) * 100
+
+
+def _bars(rows: list[tuple[str, int]], limit: int = 8) -> list[dict]:
+    return [{"label": label, "value": amount, "display": inr(amount)} for label, amount in rows[:limit]]
+
+
+def _ensure_proofs(result: Answer) -> None:
+    if not result.table:
+        return
+    prefer = ["overdue", "outstanding", "balance due", "gap", "amount", "net difference", "cash received", "net sales", "invoice total", "paid"]
+    columns = [name.lower() for name in result.table.columns]
+    index = next((columns.index(name) for name in prefer if name in columns), None)
+    if index is None or index == 0:
+        return
+    rows = []
+    total = 0
+    for row in result.table.rows:
+        amount = _paise_from_inr(row[index])
+        if amount is None:
+            return
+        rows.append({"label": str(row[0]), "value": inr(amount)})
+        total += amount
+    amount = inr(total)
+    if amount not in result.headline or any(proof.get("amount") == amount for proof in result.proofs):
+        return
+    rule = result.sources[0] if result.sources else result.table.caption
+    result.proofs.append(
+        {
+            "amount": amount,
+            "label": result.table.columns[index],
+            "rule": rule,
+            "rows": rows,
+            "total": amount,
+        }
+    )
 
 
 def _payout(books, slots) -> Answer:
@@ -351,7 +406,7 @@ def _payout_total(books, slots) -> Answer:
     if slots.get("want_match"):
         headline += " Neither figure is the other: payout is cash on the settlement date, sales are orders in the month, and commission, GST on commission, ads, TDS and penalties come off before the payout."
     table = Table(
-        caption=f"Cash received (payout date in {period}) against POS net sales.",
+        caption=f"Cash received in {period} against sales.",
         columns=["Aggregator", "Cash received", "Expected", "Net sales", "Sales minus cash"],
         rows=[
             [
@@ -411,7 +466,7 @@ def _one_aggregator(books, slots, block: dict, period: str, where: str) -> Answe
     if block["pending"]:
         gap_bits.append(f"{inr(block['pending'])} is not yet due")
     cash_line = (
-        f"That cash is {block['count']} settlements with a payout date in {period} "
+        f"That is the actual cash received in {period} "
         f"({where}). The statements expected {inr(block['expected'])}."
     )
     if gap_bits:
@@ -423,7 +478,7 @@ def _one_aggregator(books, slots, block: dict, period: str, where: str) -> Answe
         label = _week_label_safe(block["full_rows"])
         if block["full_net"] == block["pos_matched"] and block["full_rows"]:
             paragraphs.append(
-                f"Weeks that sit wholly inside the month ({label}) tie to the POS: "
+                f"Weeks that sit wholly inside the month ({label}) match the sales register: "
                 f"settlement net order value and daily-sales net sales are both {inr(block['full_net'])}. "
                 f"On those statements the deductions are commission {inr(block['full_commission'])}, "
                 f"GST on commission {inr(block['full_gst_comm'])}, penalties {inr(block['full_penalty'])}, "
@@ -432,7 +487,7 @@ def _one_aggregator(books, slots, block: dict, period: str, where: str) -> Answe
             )
         elif block["full_rows"]:
             paragraphs.append(
-                f"For weeks wholly inside the month ({label}), POS net sales are {inr(block['pos_matched'])} "
+                f"For weeks wholly inside the month ({label}), sales-register net sales are {inr(block['pos_matched'])} "
                 f"and settlement net order value is {inr(block['full_net'])}."
             )
         if block.get("cross_received") or block.get("outside_expected"):
@@ -443,7 +498,7 @@ def _one_aggregator(books, slots, block: dict, period: str, where: str) -> Answe
             )
     if slots.get("want_match") or slots.get("explain"):
         paragraphs.append(
-            f"Across the whole of {period}, the POS billed customers {inr(block['billed'])} "
+            f"Across the whole of {period}, the sales register billed customers {inr(block['billed'])} "
             f"(net sales {inr(net)} plus GST {inr(block['gst'])}) over {block['orders']:,} orders. "
             f"{name} charged commission {inr(block['commission'])}, GST on that commission {inr(block['gst_comm'])} "
             f"and penalties {inr(block['penalty'])}. Ads and TDS are on the settlement sheet only, not on daily sales."
@@ -463,9 +518,9 @@ def _one_aggregator(books, slots, block: dict, period: str, where: str) -> Answe
         kpis=[
             ("Cash received", inr(received)),
             ("Payout expected", inr(block["expected"])),
-            ("POS net sales", inr(net)),
-            ("POS total billed", inr(block["billed"])),
-            ("Commission on POS", inr(block["commission"])),
+            ("Net sales", inr(net)),
+            ("Total billed", inr(block["billed"])),
+            ("Commission", inr(block["commission"])),
             ("Short received", inr(block["short"])),
             ("Not received", inr(block["missing"])),
         ],
@@ -553,8 +608,8 @@ def _payout_by_outlet(books, slots) -> Answer:
             + f", {inr(leak['leak'])}."
         )
     commentary = (
-        "Gap means POS net sales for the month minus cash whose payout date falls in the month. "
-        "It is not a like-for-like week match."
+        "The gap is this month's sales minus the cash that actually arrived this month. "
+        "A payout week can spill across two months, so the two figures are not a week-by-week match."
         + extra
     )
     return _finish(
@@ -688,7 +743,7 @@ def _vendors(books, slots) -> Answer:
         [row["vendor"], str(row["open_bills"]), inr(row["balance"]), inr(row["overdue"]), inr(row["not_yet"])]
         for row in rows
     ]
-    commentary = "Outstanding means the balance still on the bill, including amounts that are not yet due. Overdue is only the part past its due date on 30 Nov 2026."
+    commentary = "Still owed is the balance left on the bill, including amounts that are not yet due. Overdue is only the part past its due date on 30 Nov 2026."
     if len(rows) == 1:
         commentary += " Bills: " + "; ".join(
             f"{bill['invoice']} {inr(bill['balance'])} due {bill['due']:%d %b}" for bill in rows[0]["invoices"] if bill["balance"]
@@ -776,6 +831,69 @@ def _overdue(books, slots) -> Answer:
     sheet_note = []
     if as_of == AS_OF and not slots.get("vendor_ids") and not slots.get("category") and not slots.get("outlets"):
         sheet_note.append("As of 30 Nov 2026 this aging matches the Vendor payables sheet, including a due date of 30 Nov counting as not yet due.")
+    held = rows[: min(3, len(rows))]
+    held_total = sum(row["overdue"] for row in held)
+    pay_rest = total - held_total
+    open_rows = [row for row in _vendor_rows(books, slots, as_of, open_only=True)]
+    open_rows.sort(key=lambda row: row["balance"], reverse=True)
+    held_names = ", ".join(row["vendor"] for row in held)
+    decision = {
+        "title": "Friday cash",
+        "bank": inr(balance),
+        "choices": [
+            {
+                "id": "overdue",
+                "label": "Pay overdue bills",
+                "pay": inr(total),
+                "left": inr(left),
+                "note": f"{len(rows)} vendors, due before {as_of:%d %b %Y}.",
+                "bars": _bars([(row["vendor"], row["overdue"]) for row in rows]),
+            },
+            {
+                "id": "all_open",
+                "label": "Pay every open bill",
+                "pay": inr(all_open),
+                "left": inr(balance - all_open),
+                "note": "Includes amounts that are not yet due.",
+                "bars": _bars([(row["vendor"], row["balance"]) for row in open_rows]),
+            },
+            {
+                "id": "hold_largest",
+                "label": "Hold the 3 largest, pay the rest",
+                "pay": inr(pay_rest),
+                "left": inr(balance - pay_rest),
+                "note": f"Holding {held_names}. Paying the other {max(len(rows) - len(held), 0)} overdue vendors.",
+                "bars": _bars([(row["vendor"], row["overdue"]) for row in rows[len(held) :]]),
+            },
+        ],
+    }
+    proofs = [
+        {
+            "amount": inr(total),
+            "label": "Overdue",
+            "rule": f"Overdue is the balance on bills whose due date is before {as_of:%d %b %Y}. A due date on {as_of:%d %b %Y} is not yet due.",
+            "rows": [{"label": row["vendor"], "value": inr(row["overdue"])} for row in rows],
+            "total": inr(total),
+        },
+        {
+            "amount": inr(balance),
+            "label": "Bank",
+            "rule": f"This is the HDFC running balance on {bal_day:%d %b %Y}.",
+            "rows": [{"label": f"HDFC balance on {bal_day:%d %b %Y}", "value": inr(balance)}],
+            "total": inr(balance),
+        },
+        {
+            "amount": inr(left),
+            "label": "Cash left",
+            "rule": "Cash left is the bank balance minus the overdue bills.",
+            "rows": [
+                {"label": "Bank", "value": inr(balance)},
+                {"label": "Minus overdue bills", "value": inr(total)},
+            ],
+            "total": inr(left),
+            "sum": False,
+        },
+    ]
     return _finish(
         "Overdue vendors",
         headline,
@@ -788,7 +906,19 @@ def _overdue(books, slots) -> Answer:
             f"Bank statement → running balance on {bal_day:%d %b %Y}.",
         ],
         followups=["Which vendors haven't we paid at all, including amounts not yet due?"],
-        facts={"overdue": total, "vendors": len(rows), "not_yet": not_yet, "bank": balance, "left": left, "as_of": as_of.isoformat()},
+        facts={
+            "overdue": total,
+            "vendors": len(rows),
+            "not_yet": not_yet,
+            "bank": balance,
+            "left": left,
+            "all_open": all_open,
+            "held": held_total,
+            "pay_rest": pay_rest,
+            "as_of": as_of.isoformat(),
+        },
+        decision=decision,
+        proofs=proofs,
     )
 
 
@@ -1078,7 +1208,7 @@ def _variance(books, slots) -> Answer:
     real = [row for row in records if row["net_diff"] != 0]
     net = sum(row["net_diff"] for row in records)
     headline = (
-        f"{len(records)} days didn't match the POS. {len(swaps)} of those are UPI rung as cash (or the reverse) and net to zero. "
+        f"{len(records)} days didn't match the sales register. {len(swaps)} of those are UPI rung as cash (or the reverse) and net to zero. "
         f"The real difference, summed, is {inr(net)}."
     )
     rows = []
@@ -1090,7 +1220,7 @@ def _variance(books, slots) -> Answer:
         "Cash and UPI variance",
         headline,
         f"{len(real)} days left a real cash difference. A negative number means the till was short.",
-        table=Table(caption="Net difference by outlet (counted minus POS, after UPI swaps).", columns=["Outlet", "Days", "Net difference"], rows=rows),
+        table=Table(caption="Net difference by outlet (counted minus the sales register, after UPI swaps).", columns=["Outlet", "Days", "Net difference"], rows=rows),
         notes=books.quality_notes({"outlet"}),
         sources=["Cash-UPI variance → Cash difference, UPI difference, Net difference. Misspellings (Indira Nagar, Malleswaram, Kormangala) were mapped to the outlet master before summing."],
         facts={"days": len(records), "swaps": len(swaps), "net": net},

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from namma.books import load_books
 from namma.brief import brief_answer
 from namma.check import tieout
+from namma.dashboard import dashboard
 from namma.db import database_url
 from namma.engine import answer, get_answer
 from namma.env import load_env
@@ -58,6 +59,11 @@ def health():
     failed = [check.name for check in checks if not check.ok]
     source = "supabase" if database_url() else "workbook"
     return {"ok": not failed, "checks": len(checks), "failed": failed, "source": source}
+
+
+@app.get("/api/dashboard")
+def founder_dashboard():
+    return dashboard()
 
 
 @app.get("/api/brief")

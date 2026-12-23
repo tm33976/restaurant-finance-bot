@@ -5,6 +5,7 @@ openpyxl
 pandas
 python-docx
 fpdf2
+pillow
 python-telegram-bot
 edge-tts
 SpeechRecognition

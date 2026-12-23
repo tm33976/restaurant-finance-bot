@@ -75,6 +75,42 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 18px;
     padding: 18px 18px 14px; box-shadow: 0 10px 30px rgba(60, 40, 10, 0.04);
   }
+  .answer-head {
+    display: flex; justify-content: flex-end; margin: -4px 0 10px;
+  }
+  .proof-link {
+    border: 0; background: transparent; color: inherit; font: inherit; padding: 0;
+    border-bottom: 1px dashed var(--green); cursor: pointer;
+  }
+  .proof {
+    background: #f7f1e6; border-radius: 14px; padding: 12px; margin: 0 0 12px;
+  }
+  .proof p { margin: 0 0 8px; color: var(--muted); font-size: 0.86rem; }
+  .proof ol { margin: 0; padding-left: 18px; }
+  .proof li { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
+  .proof strong { font-variant-numeric: tabular-nums; }
+  .decision { margin: 4px 0 12px; }
+  .decision h4 { margin: 0 0 8px; font-size: 0.95rem; }
+  .choices { display: grid; gap: 8px; }
+  .choice {
+    text-align: left; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 14px; padding: 10px 12px; cursor: pointer; font: inherit;
+  }
+  .choice.on { border-color: var(--green); background: #f3f7f4; }
+  .choice b { display: block; font-weight: 600; }
+  .choice span { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+  .cashleft { margin: 10px 0 0; }
+  .cashleft strong { font-family: Fraunces, Georgia, serif; font-size: 1.25rem; }
+  .morning {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px 18px; margin: 8px 0 16px;
+  }
+  .morning span { color: var(--green); font-size: 0.78rem; font-weight: 600; }
+  .morning p { margin: 6px 0 10px; line-height: 1.45; }
+  .morning button {
+    border: 1px solid var(--line); background: transparent; border-radius: 999px;
+    padding: 7px 12px; cursor: pointer; font: inherit;
+  }
   article.answer h3 {
     font-family: Fraunces, Georgia, serif; font-weight: 560;
     font-size: 1.45rem; line-height: 1.25; margin: 0 0 10px;
@@ -122,6 +158,64 @@
   #callbar.show { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
   #hangup { color: #f6f1e7; }
   .thinking { color: var(--muted); font-style: italic; }
+  .summary {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    margin: 8px 0 18px;
+  }
+  .summary article {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 12px;
+  }
+  .summary span { display: block; color: var(--muted); font-size: 0.78rem; }
+  .summary strong { display: block; font-family: Fraunces, Georgia, serif; font-size: 1.35rem; margin: 4px 0; }
+  .summary em { color: var(--muted); font-style: normal; font-size: 0.78rem; }
+  .toggle {
+    position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px;
+    overflow: hidden; background: #f7f1e6; padding: 3px;
+  }
+  .toggle-pill {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px);
+    background: var(--green); border-radius: 999px;
+    transition: transform 0.32s cubic-bezier(.2, .8, .2, 1);
+  }
+  .toggle.is-charts .toggle-pill { transform: translateX(100%); }
+  .toggle button {
+    position: relative; z-index: 1; border: 0; background: transparent; color: var(--ink);
+    font: inherit; padding: 6px 12px; cursor: pointer; min-width: 78px;
+    transition: color 0.22s ease;
+  }
+  .toggle button.on { color: white; font-weight: 600; }
+  .charts { display: grid; gap: 14px; margin: 8px 0 16px; }
+  .chart {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+  }
+  article.answer .chart { background: #f7f1e6; }
+  .chart h4 { margin: 0 0 10px; font-size: 0.95rem; }
+  .bars { display: grid; gap: 8px; }
+  .hbar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px;
+    align-items: baseline; font-size: 0.86rem;
+  }
+  .hbar b { grid-column: 1; grid-row: 1; font-weight: 500; line-height: 1.25; }
+  .hbar i { grid-column: 1 / -1; grid-row: 2; display: block; height: 10px; background: #d7c7ae; border-radius: 99px; overflow: hidden; }
+  .hbar i span {
+    display: block; height: 100%; width: 0; border-radius: 99px;
+    background: linear-gradient(90deg, #1e5c45, #3d8a68);
+  }
+  .hbar em { grid-column: 2; grid-row: 1; font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  body.charts-on .numbers-only { display: none; }
+  body:not(.charts-on) .charts-only { display: none; }
+  body.charts-on .charts-only { animation: rise 0.38s ease; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (max-width: 720px) {
+    .summary { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toggle-pill, .toggle button, .hbar i span { transition: none; }
+    body.charts-on .charts-only { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -139,9 +233,12 @@
   </div>
 </header>
 <main>
+  <section class="summary" id="summary" aria-label="Executive summary"></section>
+  <section class="charts charts-only" id="homecharts"></section>
+  <section class="morning" id="morning" hidden></section>
   <section class="empty" id="empty">
     <h2>Ask the question. Get the number.</h2>
-    <p>Ask in one line. The number comes back first. Tables and sources stay folded until you open them.</p>
+    <p>Ask in one line. The number comes back first. Switch to Charts for the same figures as bars.</p>
     <div class="chips" id="starters"></div>
   </section>
   <div id="thread"></div>
@@ -187,6 +284,175 @@ fetch("/api/health").then(r => r.json()).then(data => {
 function esc(value) {
   return String(value).replace(/[&<>]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]));
 }
+function amountOf(cell) {
+  const text = String(cell).replace(/₹/g, "").replace(/,/g, "").replace(/%/g, "").replace(/·.*$/, "").trim();
+  const n = parseFloat(text);
+  return Number.isFinite(n) ? Math.abs(n) : null;
+}
+function bars(rows) {
+  const usable = rows.filter(row => row.value != null);
+  const max = Math.max(...usable.map(row => row.value), 1);
+  return `<div class="bars">${usable.map((row, index) => `
+    <div class="hbar">
+      <b>${esc(row.label)}</b>
+      <i><span data-fill="${Math.max(4, row.value / max * 100)}%" style="transition-delay:${index * 45}ms"></span></i>
+      <em>${esc(row.display || row.value)}</em>
+    </div>`).join("")}</div>`;
+}
+function toggleMarkup() {
+  return `<div class="toggle view-toggle" role="group" aria-label="Answer view">
+    <span class="toggle-pill" aria-hidden="true"></span>
+    <button type="button" data-view="numbers">Numbers</button>
+    <button type="button" data-view="charts">Charts</button>
+  </div>`;
+}
+function playFill(root) {
+  const scope = root || document;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scope.querySelectorAll(".bars").forEach(group => {
+    group.querySelectorAll(".hbar i span").forEach((span, index) => {
+      const fill = span.dataset.fill || "0%";
+      const delay = `${index * 45}ms`;
+      span.style.transition = "none";
+      span.style.width = "0%";
+      void span.offsetWidth;
+      if (reduce) {
+        span.style.width = fill;
+        return;
+      }
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          span.style.transition = `width 0.7s cubic-bezier(.2, .8, .2, 1) ${delay}`;
+          span.style.width = fill;
+        });
+      });
+    });
+  });
+}
+function moneyIndex(table, data) {
+  const rupee = table.columns.map((name, index) => index).filter(index =>
+    index > 0 && table.rows.some(row => String(row[index]).includes("₹"))
+  );
+  const text = `${table.caption || ""} ${data.headline || ""}`.toLowerCase();
+  const prefer = [];
+  if (text.includes("overdue")) prefer.push("overdue");
+  if (text.includes("owe") || text.includes("outstanding") || text.includes("unpaid")) prefer.push("outstanding", "balance due");
+  if (text.includes("gap")) prefer.push("gap");
+  prefer.push("balance due", "gap", "amount", "net difference", "cash received", "net sales", "invoice total", "outstanding", "overdue", "paid");
+  for (const name of prefer) {
+    const hit = rupee.find(index => table.columns[index].toLowerCase() === name);
+    if (hit != null) return hit;
+  }
+  if (rupee.length) return rupee[0];
+  return table.columns.findIndex((_, index) => index > 0 && table.rows.some(row => amountOf(row[index]) != null));
+}
+function headlineHtml(data) {
+  let html = esc(data.headline);
+  (data.proofs || []).forEach((proof, index) => {
+    const amount = esc(proof.amount);
+    if (amount) html = html.split(amount).join(`<button type="button" class="proof-link" data-proof="${index}">${amount}</button>`);
+  });
+  return html;
+}
+function proofHtml(proof) {
+  const rows = (proof.rows || []).map(row => `<li><span>${esc(row.label)}</span><strong>${esc(row.value)}</strong></li>`).join("");
+  const close = proof.sum === false
+    ? `<p>${esc(proof.rule || "")}</p>`
+    : `<p>${esc(proof.rule || "")} These rows add up to ${esc(proof.total)}.</p>`;
+  return `${close}<ol>${rows}</ol>`;
+}
+function decisionHtml(decision) {
+  if (!decision || !decision.choices || !decision.choices.length) return "";
+  const first = decision.choices[0];
+  return `<div class="decision">
+    <h4>${esc(decision.title || "Friday cash")}</h4>
+    <div class="choices">${decision.choices.map((choice, index) => `
+      <button type="button" class="choice${index === 0 ? " on" : ""}" data-choice="${index}">
+        <b>${esc(choice.label)}</b>
+        <span>Pay ${esc(choice.pay)}. ${esc(choice.note || "")}</span>
+      </button>`).join("")}</div>
+    <p class="cashleft">Cash left <strong>${esc(first.left)}</strong></p>
+    <div class="chart charts-only decision-chart"><h4>${esc(first.label)}</h4>${bars(first.bars || [])}</div>
+  </div>`;
+}
+function bindAnswer(article, data) {
+  const proofBox = article.querySelector(".proof");
+  article.querySelectorAll(".proof-link").forEach(button => {
+    button.onclick = () => {
+      const proof = (data.proofs || [])[Number(button.dataset.proof)];
+      if (!proof || !proofBox) return;
+      proofBox.hidden = false;
+      proofBox.innerHTML = proofHtml(proof);
+    };
+  });
+  const decision = data.decision;
+  if (!decision) return;
+  article.querySelectorAll(".choice").forEach(button => {
+    button.onclick = () => {
+      const choice = decision.choices[Number(button.dataset.choice)];
+      article.querySelectorAll(".choice").forEach(item => item.classList.toggle("on", item === button));
+      article.querySelector(".cashleft strong").textContent = choice.left;
+      const chart = article.querySelector(".decision-chart");
+      if (chart) {
+        chart.innerHTML = `<h4>${esc(choice.label)}</h4>${bars(choice.bars || [])}`;
+        if (document.body.classList.contains("charts-on")) playFill(chart);
+      }
+    };
+  });
+}
+function answerChart(data) {
+  if (data.table && data.table.rows && data.table.rows.length) {
+    const valueIndex = moneyIndex(data.table, data);
+    if (valueIndex > 0) {
+      return `<div class="chart charts-only"><h4>${esc(data.table.caption || "Breakdown")}</h4>${bars(
+        data.table.rows.slice(0, 8).map(row => ({
+          label: row[0],
+          value: amountOf(row[valueIndex]),
+          display: row[valueIndex]
+        }))
+      )}</div>`;
+    }
+  }
+  if (data.kpis && data.kpis.length) {
+    return `<div class="chart charts-only"><h4>Key figures</h4>${bars(
+      data.kpis.map(item => ({label: item.label, value: amountOf(item.value), display: item.value}))
+    )}</div>`;
+  }
+  return "";
+}
+function setView(charts) {
+  document.body.classList.toggle("charts-on", charts);
+  document.querySelectorAll(".view-toggle").forEach(toggle => {
+    toggle.classList.toggle("is-charts", charts);
+    toggle.querySelector('[data-view="charts"]').classList.toggle("on", charts);
+    toggle.querySelector('[data-view="numbers"]').classList.toggle("on", !charts);
+  });
+  localStorage.setItem("namma-view", charts ? "charts" : "numbers");
+  if (charts) playFill();
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest(".view-toggle button");
+  if (button) setView(button.dataset.view === "charts");
+});
+setView(false);
+fetch("/api/dashboard").then(r => r.json()).then(data => {
+  document.getElementById("summary").innerHTML = (data.kpis || []).map(item => `
+    <article><span>${esc(item.label)}</span><strong>${esc(item.value)}</strong><em>${esc(item.hint || "")}</em></article>
+  `).join("");
+  document.getElementById("homecharts").innerHTML = `
+    <div class="chart"><h4>Monthly revenue</h4>${bars(data.months || [])}</div>
+    <div class="chart"><h4>Sales by channel</h4>${bars(data.channels || [])}</div>`;
+  if (document.body.classList.contains("charts-on")) playFill(document.getElementById("homecharts"));
+}).catch(() => {});
+fetch("/api/brief").then(r => r.json()).then(data => {
+  const morning = document.getElementById("morning");
+  morning.hidden = false;
+  morning.innerHTML = `<span>This morning</span><p>${esc(data.headline)}</p><button type="button">Open this brief</button>`;
+  morning.querySelector("button").onclick = () => {
+    empty.hidden = true;
+    addAnswer(data);
+  };
+}).catch(() => {});
 function addUser(text) {
   empty.hidden = true;
   const div = document.createElement("div");
@@ -208,9 +474,13 @@ function addAnswer(data) {
   const sources = (data.sources || []).map(source => `<li>${esc(source)}</li>`).join("");
   const follows = (data.followups || []).map(text => `<button type="button">${esc(text)}</button>`).join("");
   div.innerHTML = `<article class="answer">
-    <h3>${esc(data.headline)}</h3>
+    <div class="answer-head">${toggleMarkup()}</div>
+    <h3>${headlineHtml(data)}</h3>
+    <div class="proof" hidden></div>
     ${data.commentary ? `<p class="prose">${esc((data.commentary.split(". ")[0] || data.commentary))}${data.commentary.split(". ")[0].endsWith(".") ? "" : "."}</p>` : ""}
-    ${(kpis || table) ? `<details><summary>See the breakdown</summary>${kpis ? `<div class="kpis">${kpis}</div>` : ""}${table}</details>` : ""}
+    ${decisionHtml(data.decision)}
+    ${data.decision ? "" : answerChart(data)}
+    ${(kpis || table) ? `<details class="numbers-only"><summary>See the breakdown</summary>${kpis ? `<div class="kpis">${kpis}</div>` : ""}${table}</details>` : ""}
     ${(notes || sources) ? `<details><summary>Where this comes from</summary><ul>${notes}${sources}</ul></details>` : ""}
     <div class="tools">
       <a href="/api/answers/${data.id}.pdf">PDF</a>
@@ -219,7 +489,15 @@ function addAnswer(data) {
     </div>
   </article>`;
   div.querySelectorAll(".follow button").forEach(button => button.onclick = () => send(button.textContent));
+  bindAnswer(div.querySelector("article.answer"), data);
   thread.appendChild(div);
+  const charts = document.body.classList.contains("charts-on");
+  div.querySelectorAll(".view-toggle").forEach(toggle => {
+    toggle.classList.toggle("is-charts", charts);
+    toggle.querySelector('[data-view="charts"]').classList.toggle("on", charts);
+    toggle.querySelector('[data-view="numbers"]').classList.toggle("on", !charts);
+  });
+  if (charts) playFill(div);
   div.scrollIntoView({behavior: "smooth", block: "end"});
   return data.headline + (data.commentary ? ". " + data.commentary.split(". ").slice(0, 2).join(". ") : "");
 }

@@ -71,6 +71,15 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(result.facts["left"], BANK - OVERDUE)
         self.assertIn(inr(OVERDUE), result.headline)
         self.assertIn(inr(BANK - OVERDUE), result.headline)
+        choices = {choice["id"]: choice for choice in result.decision["choices"]}
+        self.assertEqual(choices["overdue"]["left"], inr(BANK - OVERDUE))
+        self.assertEqual(result.facts["all_open"], OUTSTANDING)
+        self.assertEqual(choices["all_open"]["left"], inr(BANK - OUTSTANDING))
+        self.assertEqual(result.proofs[0]["amount"], inr(OVERDUE))
+        self.assertEqual(len(result.proofs[0]["rows"]), 31)
+        held = result.facts["held"]
+        self.assertEqual(choices["hold_largest"]["pay"], inr(OVERDUE - held))
+        self.assertGreater(held, 0)
 
     def test_upi_share_dine_in_october(self):
         from namma.books import load_books
