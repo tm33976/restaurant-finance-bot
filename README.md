@@ -1,6 +1,6 @@
 # Namma Oota — ask the books
 
-Finance answers for Namma Oota Kitchens (dummy data, Sep–Nov 2026, eight Bengaluru outlets). A person asks in chat, by voice, or on a call. The figure is added up from the workbook at that moment. It is not a report written ahead of time.
+Finance answers for Namma Oota Kitchens (dummy data, Sep–Nov 2026, eight Bengaluru outlets). A person asks in chat, by voice, or on a call. The figure is added up when the question arrives. It is not a report written ahead of time. The cleaned books live in Supabase. The workbook is the import source.
 
 ## Run it
 
@@ -8,6 +8,14 @@ Finance answers for Namma Oota Kitchens (dummy data, Sep–Nov 2026, eight Benga
 pip install -r requirements.txt
 python app.py
 ```
+
+Put the Supabase pooler URI in `.env` as `DATABASE_URL`. Then import the workbook once:
+
+```bash
+python scripts/load_supabase.py
+```
+
+If `DATABASE_URL` is missing, the app still reads the workbook so a local check can run.
 
 Open http://127.0.0.1:8000
 
@@ -22,11 +30,13 @@ python telegram_bot.py
 
 Create the token with [@BotFather](https://t.me/BotFather), then open the bot and send `/start`.
 
-- Type a question. The reply is the answer plus a PDF.
-- Send a voice note. ffmpeg converts it, speech recognition turns it into text (no API key), and the answer comes back as text and a voice message.
+- Type a question or send a voice note. The reply is one short note, a spoken answer, and a PDF with the table.
+- `/brief` sends this week's numbers: last month's best outlet, overdue vendors, and the bank balance.
 - Send `/call`, then talk in voice notes. Each one is answered out loud until `/hangup`.
 
-A Groq or OpenAI key is optional. If `GROQ_API_KEY` or `OPENAI_API_KEY` is set, voice notes use that transcription instead. WhatsApp, Slack, and Signal each need an account on that service; this bot is the one that runs here. ffmpeg has to be on PATH.
+WhatsApp uses the same engine at `/webhook/whatsapp` once `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, and `WHATSAPP_VERIFY_TOKEN` are set. Until those exist, Telegram and the website are the live voice channels.
+
+A Groq or OpenAI key is optional. If `GROQ_API_KEY` or `OPENAI_API_KEY` is set, voice notes use that transcription instead. ffmpeg has to be on PATH.
 
 ## What a question hits
 
@@ -37,8 +47,10 @@ A Groq or OpenAI key is optional. If `GROQ_API_KEY` or `OPENAI_API_KEY` is set, 
 | Which outlet did best last month? | `Daily sales` → net sales. Last month is the previous calendar month. On 17 Dec 2026 that is November. |
 | Compare Zomato payouts to sales by outlet. Which gap is biggest? | Same two sheets, per outlet. Gap = October net sales minus cash received in October. A second column is only the money the statement says did not arrive. |
 | Which vendors are overdue, and what if we pay them this week? | Balance due where the due date is before 30 Nov 2026. Cash is the HDFC running balance that day, minus that overdue total. |
+| What is UPI sales percentage for dine-in in October? | `Daily sales` → UPI divided by Cash + UPI + Card, dine-in, October. |
+| What is the percentage of UPI among total orders? | The sheet has an orders count and UPI rupees. It does not split orders by UPI, cash, or card. The reply says so, and gives UPI share of collections instead of inventing an order percentage. |
 
-Every reply lists the sheet, the column, and the filter. PDF and Word use the same text.
+The chat reply is the headline and one supporting sentence. The sheet, column, and filter stay in the folded sources, and in the PDF and Word file.
 
 ## How the numbers are checked
 
@@ -46,7 +58,7 @@ Every reply lists the sheet, the column, and the filter. PDF and Word use the sa
 
 `tests.test_tieout` reloads the Summary sheet and rebuilds it from Daily sales, Purchase invoices, Catering invoices, Aggregator payouts and the Bank statement. It also checks that opening balance + credits − debits equals the closing balance, that vendor payments on the bank equal amount paid on the bills, and that every payout UTR matches a bank credit to the paisa.
 
-The question tests lock the three sample questions, the overdue cash question, the by-outlet gap, and a follow-up (“What about Swiggy?” keeps October).
+The question tests lock the three sample questions, the overdue cash question, the by-outlet gap, a follow-up (“What about Swiggy?” keeps October), the UPI share questions, and the weekly brief. Friday checks are in `CHECKLIST.md`.
 
 The health line on the website is that same tie-out.
 
@@ -72,4 +84,4 @@ The loader fixes these before any sum, and the answer says when it did:
 
 ## How this was built
 
-Written with Cursor’s coding agent (Grok). The agent does not invent the figures. Questions are parsed into filters. Python then sums the cells. If a question is not understood, the bot says so instead of guessing a number.
+Written with Cursor’s coding agent (Grok). The agent does not invent the figures. Questions are parsed into filters: month, outlet, channel, payment method, share versus amount. Python then sums the cells. If a question is not understood, or the sheet cannot support the asked percentage, the bot says so instead of guessing a number.

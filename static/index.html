@@ -141,7 +141,7 @@
 <main>
   <section class="empty" id="empty">
     <h2>Ask the question. Get the number.</h2>
-    <p>Answers are added up from the workbook when you ask. Nothing here is a report written in advance.</p>
+    <p>Ask in one line. The number comes back first. Tables and sources stay folded until you open them.</p>
     <div class="chips" id="starters"></div>
   </section>
   <div id="thread"></div>
@@ -157,10 +157,11 @@
 </form>
 <script>
 const starters = [
+  "What needs attention this week?",
   "How much did Zomato pay us in October, and does it match our sales?",
+  "What is UPI sales percentage for dine-in in October?",
   "Which vendors haven't we paid, and how much do we owe them?",
   "Which outlet did best last month?",
-  "Compare Zomato payouts to sales for each outlet in October. Which gap is biggest?",
   "Which vendors are overdue, and what happens to cash if we pay them all this week?"
 ];
 const sessionId = localStorage.getItem("namma-session") || crypto.randomUUID();
@@ -208,9 +209,8 @@ function addAnswer(data) {
   const follows = (data.followups || []).map(text => `<button type="button">${esc(text)}</button>`).join("");
   div.innerHTML = `<article class="answer">
     <h3>${esc(data.headline)}</h3>
-    ${data.commentary ? `<p class="prose">${esc(data.commentary)}</p>` : ""}
-    ${kpis ? `<div class="kpis">${kpis}</div>` : ""}
-    ${table}
+    ${data.commentary ? `<p class="prose">${esc((data.commentary.split(". ")[0] || data.commentary))}${data.commentary.split(". ")[0].endsWith(".") ? "" : "."}</p>` : ""}
+    ${(kpis || table) ? `<details><summary>See the breakdown</summary>${kpis ? `<div class="kpis">${kpis}</div>` : ""}${table}</details>` : ""}
     ${(notes || sources) ? `<details><summary>Where this comes from</summary><ul>${notes}${sources}</ul></details>` : ""}
     <div class="tools">
       <a href="/api/answers/${data.id}.pdf">PDF</a>

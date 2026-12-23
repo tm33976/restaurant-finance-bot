@@ -29,6 +29,15 @@ class QuestionTests(unittest.TestCase):
         self.assertIn(inr(OCT_ZOMATO_NET), result.headline)
         self.assertTrue(result.sources)
 
+    def test_swiggy_after_brief_is_still_swiggy(self):
+        answer("How much did Zomato pay us in October, and does it match our sales?", "q-shift")
+        answer("What needs attention this week?", "q-shift")
+        result = answer("What about Swiggy?", "q-shift")
+        self.assertEqual(result.facts["aggregators"], ["Swiggy"])
+        self.assertEqual(result.facts["months"], [10])
+        self.assertIn("Swiggy", result.headline)
+        self.assertIn("October", result.headline)
+
     def test_swiggy_followup_keeps_october(self):
         answer("How much did Zomato pay us in October, and does it match our sales?", "q-follow")
         result = answer("What about Swiggy?", "q-follow")
@@ -62,6 +71,36 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(result.facts["left"], BANK - OVERDUE)
         self.assertIn(inr(OVERDUE), result.headline)
         self.assertIn(inr(BANK - OVERDUE), result.headline)
+
+    def test_upi_share_dine_in_october(self):
+        from namma.books import load_books
+
+        books = load_books()
+        frame = books.sales[(books.sales["month"] == 10) & (books.sales["channel"] == "Dine-in")]
+        upi = int(frame["upi"].sum())
+        collected = int(frame["cash"].sum() + frame["upi"].sum() + frame["card"].sum())
+        result = answer("What is upi sales percentage for dine-in in oct ?", "q-upi")
+        self.assertEqual(result.facts["upi"], upi)
+        self.assertEqual(result.facts["collected"], collected)
+        self.assertAlmostEqual(result.facts["upi_share"], round(upi / collected * 100, 2))
+        self.assertIn("UPI", result.headline)
+        self.assertNotIn("68,59,651", result.headline)
+        self.assertLessEqual(len(result.text.splitlines()), 3)
+
+    def test_upi_order_percentage_is_not_invented(self):
+        result = answer(
+            "What is the percentage of UPI among total orders placed in the outlet?",
+            "q-upi-orders",
+        )
+        self.assertFalse(result.facts["order_share_available"])
+        self.assertIn("will not invent", result.headline.lower())
+        self.assertIn("UPI", result.headline)
+
+    def test_brief_names_overdue_and_bank(self):
+        result = answer("What needs attention this week?", "q-brief")
+        self.assertEqual(result.facts["overdue"], OVERDUE)
+        self.assertEqual(result.facts["bank"], BANK)
+        self.assertIn("Koramangala", result.headline)
 
     def test_biggest_zomato_gap_names_an_outlet(self):
         result = answer(

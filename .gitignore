@@ -4,3 +4,4 @@ __pycache__/
 .env
 exports/
 .pytest_cache/
+.supabase-db-password.tmp

@@ -527,7 +527,26 @@ _CACHE: Books | None = None
 
 
 def load_books(force: bool = False) -> Books:
+    """Read Supabase when DATABASE_URL is set. The workbook is the import source."""
     global _CACHE
     if _CACHE is None or force:
-        _CACHE = Books.load()
+        from namma.env import load_env
+
+        load_env()
+        books = None
+        try:
+            from namma.db import database_url, ensure_loaded, load_from_db
+
+            if database_url():
+                books = load_from_db()
+                if books is None:
+                    books = Books.load()
+                    ensure_loaded(books)
+                    books = load_from_db() or books
+        except Exception as exc:
+            print(f"supabase load failed: {type(exc).__name__}", flush=True)
+            books = None
+        if books is None:
+            books = Books.load()
+        _CACHE = books
     return _CACHE

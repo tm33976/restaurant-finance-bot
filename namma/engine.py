@@ -41,6 +41,18 @@ class Answer:
 
     @property
     def text(self) -> str:
+        """Short founder reply. Tables and sources stay on the answer for PDF and the page."""
+        lines = [self.headline]
+        if self.commentary:
+            first = self.commentary.split(". ")[0].strip()
+            if first and first not in self.headline:
+                if not first.endswith("."):
+                    first += "."
+                lines.append(first)
+        return "\n".join(lines).strip()
+
+    @property
+    def full_text(self) -> str:
         lines = [self.headline, ""]
         if self.commentary:
             lines.append(self.commentary)
@@ -103,6 +115,8 @@ def answer(text: str, session_id: str = "default") -> Answer:
         "vendor_dues": _vendors,
         "overdue_cash": _overdue,
         "sales": _sales,
+        "payment_mix": _payment_mix,
+        "brief": _brief,
         "bank": _bank,
         "bank_spend": _spend,
         "catering": _catering,
@@ -778,6 +792,102 @@ def _overdue(books, slots) -> Answer:
     )
 
 
+def _pct(part: int, whole: int) -> str:
+    if not whole:
+        return "0%"
+    return f"{(part / whole) * 100:.2f}%"
+
+
+def _payment_mix(books, slots) -> Answer:
+    months = slots.get("months")
+    outlets = slots.get("outlets") or []
+    channels = slots.get("channels") or []
+    frame = _filter_sales(books, months, outlets, channels)
+    cash = _sum(frame, "cash")
+    upi = _sum(frame, "upi")
+    card = _sum(frame, "card")
+    collected = cash + upi + card
+    orders = _sum(frame, "orders")
+    period = _period(months)
+    bits = [period]
+    if outlets:
+        bits.append(", ".join(outlets))
+    if channels:
+        bits.append(", ".join(channels))
+    where = ", ".join(bits)
+    wanted = slots.get("payments") or ["upi", "cash", "card"]
+    labels = {"upi": "UPI", "cash": "Cash", "card": "Card"}
+    amounts = {"upi": upi, "cash": cash, "card": card}
+    shares = {key: _pct(amounts[key], collected) for key in ("upi", "cash", "card")}
+
+    if slots.get("want_order_share"):
+        headline = (
+            f"The sheet does not count UPI orders separately, so I will not invent that percentage. "
+            f"Of collections for {where}, UPI was {shares['upi']} ({inr(upi)} of {inr(collected)})."
+        )
+        commentary = f"Orders on those rows were {orders:,}. Payment columns are rupees collected, not order counts."
+    elif slots.get("want_share") or len(wanted) > 1:
+        bits_share = [f"{labels[key]} {shares[key]}" for key in wanted]
+        headline = f"Of collections for {where}, " + ", ".join(bits_share) + "."
+        commentary = f"UPI {inr(upi)}, cash {inr(cash)}, card {inr(card)}. Collected {inr(collected)}."
+    else:
+        key = wanted[0]
+        headline = (
+            f"{labels[key]} collections for {where} were {inr(amounts[key])}, "
+            f"{shares[key]} of cash, UPI and card."
+        )
+        commentary = f"Collected {inr(collected)} across {len(frame)} daily rows."
+
+    return _finish(
+        "Payment mix",
+        headline,
+        commentary,
+        kpis=[
+            ("UPI", f"{inr(upi)} · {shares['upi']}"),
+            ("Cash", f"{inr(cash)} · {shares['cash']}"),
+            ("Card", f"{inr(card)} · {shares['card']}"),
+            ("Collected", inr(collected)),
+            ("Orders", f"{orders:,}"),
+        ],
+        table=Table(
+            caption="Collections by payment method. Daily sales has amounts, not UPI order counts.",
+            columns=["Method", "Amount", "Share of collections"],
+            rows=[
+                ["UPI", inr(upi), shares["upi"]],
+                ["Cash", inr(cash), shares["cash"]],
+                ["Card", inr(card), shares["card"]],
+            ],
+        ),
+        notes=_month_notes(slots),
+        sources=[
+            f"Daily sales, Cash, UPI and Card, {where}. {len(frame)} rows. Share is that method divided by cash + UPI + card.",
+        ],
+        followups=[
+            "What is UPI sales percentage for dine-in in October?",
+            "What about November?",
+            "Which outlet did best last month?",
+        ],
+        facts={
+            "upi": upi,
+            "cash": cash,
+            "card": card,
+            "collected": collected,
+            "orders": orders,
+            "upi_share": round((upi / collected * 100) if collected else 0, 2),
+            "order_share_available": False,
+            "months": months or [9, 10, 11],
+            "channels": channels,
+            "rows": len(frame),
+        },
+    )
+
+
+def _brief(books, slots) -> Answer:
+    from namma.brief import brief_answer
+
+    return brief_answer()
+
+
 def _sales(books, slots) -> Answer:
     months = slots.get("months")
     outlets = slots.get("outlets") or []
@@ -1023,9 +1133,10 @@ def _unknown(books, slots) -> Answer:
     return _finish(
         "Ask a finance question",
         "I didn't take a number from that, because I won't guess one.",
-        "Ask about sales, what Swiggy or Zomato actually paid, unpaid or overdue vendors, the bank balance, rent or salary, catering still to collect, petty cash, or till variances.",
+        "Ask about sales, UPI share of collections, what Swiggy or Zomato actually paid, unpaid or overdue vendors, the bank balance, rent or salary, catering still to collect, petty cash, or till variances.",
         followups=[
             "How much did Zomato pay us in October, and does it match our sales?",
+            "What is UPI sales percentage for dine-in in October?",
             "Which vendors haven't we paid, and how much do we owe them?",
             "Which outlet did best last month?",
         ],

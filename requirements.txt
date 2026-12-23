@@ -9,3 +9,5 @@ python-telegram-bot
 edge-tts
 SpeechRecognition
 audioop-lts
+psycopg[binary]
+httpx

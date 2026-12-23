@@ -103,6 +103,9 @@ def empty_slots() -> dict:
         "delivery": False,
         "spend": None,
         "show_paid": False,
+        "payments": [],
+        "want_share": False,
+        "want_order_share": False,
         "original": "",
         "inherited": False,
     }
@@ -229,6 +232,19 @@ def _vendor_ids(norm: str, books) -> list[str]:
     return [vid for vid, score in scores.items() if score == best]
 
 
+def _payments(norm: str) -> list[str]:
+    found = []
+    if re.search(r"\bupi\b", norm):
+        found.append("upi")
+    if re.search(r"\bcash\b", norm) and not re.search(
+        r"cash in bank|bank balance|closing balance|if we pay|afford|this week", norm
+    ):
+        found.append("cash")
+    if re.search(r"\bcard\b|\bdebit card\b|\bcredit card\b", norm):
+        found.append("card")
+    return found
+
+
 def _spend(norm: str) -> str | None:
     if re.search(r"\brent\b", norm):
         return "Rent"
@@ -259,6 +275,9 @@ def extract(norm: str, books) -> dict:
     slots["metric"] = _metric(norm)
     slots["category"] = _category(norm)
     slots["spend"] = _spend(norm)
+    slots["payments"] = _payments(norm)
+    slots["want_share"] = bool(re.search(r"percent|percentage|share|\bmix\b|%", norm))
+    slots["want_order_share"] = slots["want_share"] and bool(re.search(r"\borders?\b", norm))
     slots["want_match"] = bool(re.search(r"match|reconcil|gap|compare|versus|\bvs\b|\btie\b|\bsales\b", norm))
     slots["want_cash"] = bool(re.search(r"\bcash\b|bank balance|if we pay|pay them|this week|afford", norm))
     slots["explain"] = bool(re.search(r"^\s*(why|explain|how come)\b", norm))
@@ -280,6 +299,8 @@ def classify(norm: str, slots: dict) -> str:
         payoutish = True
     matchish = bool(re.search(r"\bmatch|\breconcil|\bgap|\bcompare|\bversus|\bvs\b", norm))
 
+    if re.search(r"\bbrief\b|what should i know|needs attention|morning update|this week's numbers", norm):
+        return "brief"
     if overdue:
         return "overdue_cash"
     if vendorish and not payoutish:
@@ -290,6 +311,11 @@ def classify(norm: str, slots: dict) -> str:
         return "petty"
     if re.search(r"variance|cash short|upi mismatch|short at closing|cashier|till", norm):
         return "variance"
+    if slots.get("payments") and (
+        slots.get("want_share")
+        or re.search(r"\b(upi|cash|card)\b", norm) and re.search(r"sale|collection|collected|payment|paid by", norm)
+    ):
+        return "payment_mix"
     if "catering" in norm and re.search(r"receiv|client|owe us|owes us|outstanding|overdue|not paid|who owes|hasn't paid|has not paid", norm):
         return "catering"
     if slots["spend"] and not re.search(r"\bsale|\brevenue", norm):
@@ -348,6 +374,12 @@ def _merge(last: dict, new: dict, norm: str) -> dict:
         slots["category"] = new["category"]
     if new["spend"]:
         slots["spend"] = new["spend"]
+    if new.get("payments"):
+        slots["payments"] = new["payments"]
+    if new.get("want_share"):
+        slots["want_share"] = True
+    if new.get("want_order_share"):
+        slots["want_order_share"] = True
     if re.search(r"match|reconcil|gap|compare|\bsales\b", norm):
         slots["want_match"] = True
     if new["want_cash"]:
@@ -360,14 +392,37 @@ def _merge(last: dict, new: dict, norm: str) -> dict:
     return slots
 
 
+def _topic_shift(last: dict, extracted: dict, norm: str) -> bool:
+    last_intent = last.get("intent")
+    if extracted.get("aggregators") and last_intent != "payout_vs_sales":
+        return True
+    if extracted.get("payments") and last_intent != "payment_mix":
+        return True
+    fresh = classify(norm, extracted)
+    return last_intent in {"brief", "unknown"} and fresh != "unknown"
+
+
 def parse(text: str, last: dict | None, books) -> dict:
     norm = normalize(text)
     extracted = extract(norm, books)
-    if is_fragment(norm, last):
+    fragment = is_fragment(norm, last)
+    if fragment and not _topic_shift(last, extracted, norm):
         slots = _merge(last, extracted, norm)
     else:
         slots = extracted
         slots["intent"] = classify(norm, slots)
+        if slots.get("aggregators") and re.search(r"^(what about|how about|same for)\b", norm):
+            slots["intent"] = "payout_vs_sales"
+            slots["want_match"] = True
+        if slots["intent"] == "brief" and last and last.get("months") and not slots.get("months"):
+            slots["months"] = last["months"]
+            slots["month_label"] = last.get("month_label")
+            slots["clamped"] = last.get("clamped")
+        if fragment and last and not extracted.get("months") and last.get("months"):
+            slots["months"] = last["months"]
+            slots["month_label"] = last.get("month_label")
+            slots["clamped"] = last.get("clamped")
+            slots["inherited"] = True
         if slots["intent"] == "rank" and not slots["group"]:
             slots["group"] = "channel" if "channel" in norm else "outlet"
         if slots["intent"] == "rank" and not slots["months"]:
